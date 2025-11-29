@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة عجلة الكفاءة الرقمية</title>
+    
+    <!-- الخطوط -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    
+    <!-- مكتبات التنسيق والرسوم -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- مكتبة الأيقونات -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { font-family: 'Tajawal', sans-serif; }
+        /* تخصيص شكل شريط التمرير */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            margin-top: -8px; 
+            box-shadow: 0 0 2px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 2px;
+        }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+    <div id="app" class="min-h-screen">
+        <!-- سيتم حقن المحتوى هنا بواسطة JavaScript -->
+    </div>
+
+    <script>
+        // --- إدارة الحالة (State Management) ---
+        const state = {
+            step: 'welcome', // welcome, instructions, assessment
+            user: { name: '', organization: '' },
+            scores: {
+                information: 4,
+                communication: 6,
+                creation: 3,
+                safety: 5,
+                problemSolving: 4
+            }
+        };
+
+        // --- البيانات الثابتة ---
+        const categories = [
+            { id: 'information', name: 'المعلومات والبيانات', icon: 'database', desc: 'القدرة على البحث، تصفية البيانات، وتقييم مصداقية المصادر.', question: 'إلى أي مدى تجيد البحث عن المعلومات وتقييم مصداقيتها؟' },
+            { id: 'communication', name: 'التعاون والاتصال', icon: 'message-circle', desc: 'التفاعل عبر التقنيات الرقمية ومشاركة المحتوى والتعاون.', question: 'ما مدى كفاءتك في استخدام أدوات التواصل والعمل الجماعي؟' },
+            { id: 'creation', name: 'إنشاء المحتوى', icon: 'pen-tool', desc: 'تطوير المحتوى الرقمي، البرمجة، وفهم حقوق الملكية.', question: 'هل تستطيع إنشاء وتعديل المحتوى (صور، فيديو، نصوص) بمهارة؟' },
+            { id: 'safety', name: 'الأمان الرقمي', icon: 'shield', desc: 'حماية الأجهزة، البيانات الشخصية، والخصوصية.', question: 'ما مدى قدرتك على حماية بياناتك وأجهزتك من المخاطر؟' },
+            { id: 'problemSolving', name: 'حل المشكلات', icon: 'cpu', desc: 'تحديد الاحتياجات واستخدام الأدوات الرقمية لحل المشاكل.', question: 'هل تستطيع تشخيص المشاكل التقنية وحلها بابتكار؟' }
+        ];
+
+        let chartInstance = null;
+
+        // --- دوال العرض (Render Functions) ---
+
+        function init() {
+            render();
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            app.innerHTML = ''; // تنظيف المحتوى
+
+            if (state.step === 'welcome') {
+                renderWelcome(app);
+            } else if (state.step === 'instructions') {
+                renderInstructions(app);
+            } else if (state.step === 'assessment') {
+                renderAssessment(app);
+                // تهيئة الأيقونات والرسم البياني بعد تحميل العناصر في الـ DOM
+                setTimeout(() => {
+                    lucide.createIcons();
+                    initChart();
+                    updateUIAnalysis(); // تحديث التحليل الأولي
+                }, 0);
+            }
+            lucide.createIcons();
+        }
+
+        // 1. شاشة الترحيب
+        function renderWelcome(container) {
+            container.innerHTML = `
+                <div class="min-h-screen flex items-center justify-center p-4 fade-in">
+                    <div class="bg-white max-w-md w-full rounded-2xl shadow-xl p-8 border border-slate-100">
+                        <div class="text-center mb-8">
+                            <div class="w-16 h-16 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                                <i data-lucide="refresh-cw" class="w-8 h-8"></i>
+                            </div>
+                            <h1 class="text-2xl font-bold text-slate-800 mb-2">مرحباً بك</h1>
+                            <p class="text-slate-500">في منصة قياس الكفاءة الرقمية DigComp</p>
+                        </div>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">الاسم الكامل</label>
+                                <div class="relative">
+                                    <input type="text" id="inputName" value="${state.user.name}" class="w-full pr-10 pl-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" placeholder="أدخل اسمك هنا...">
+                                    <i data-lucide="user" class="absolute top-3.5 right-3 w-5 h-5 text-slate-400"></i>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">الجهة / المؤسسة</label>
+                                <div class="relative">
+                                    <input type="text" id="inputOrg" value="${state.user.organization}" class="w-full pr-10 pl-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all" placeholder="أدخل اسم جهة العمل...">
+                                    <i data-lucide="building-2" class="absolute top-3.5 right-3 w-5 h-5 text-slate-400"></i>
+                                </div>
+                            </div>
+                            <button id="btnWelcomeNext" class="w-full mt-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                                <span>متابعة</span>
+                                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // المنطق التفاعلي للشاشة
+            const btn = document.getElementById('btnWelcomeNext');
+            const nameInput = document.getElementById('inputName');
+            const orgInput = document.getElementById('inputOrg');
+
+            const checkInputs = () => {
+                state.user.name = nameInput.value;
+                state.user.organization = orgInput.value;
+                btn.disabled = !(state.user.name && state.user.organization);
+            };
+
+            nameInput.addEventListener('input', checkInputs);
+            orgInput.addEventListener('input', checkInputs);
+            
+            // تحقق مبدئي في حال العودة لهذه الصفحة
+            checkInputs();
+
+            btn.addEventListener('click', () => {
+                state.step = 'instructions';
+                render();
+            });
+        }
+
+        // 2. شاشة التعليمات
+        function renderInstructions(container) {
+            container.innerHTML = `
+                <div class="min-h-screen flex items-center justify-center p-4 fade-in">
+                    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-8 border border-slate-100">
+                        <div class="mb-6 border-b border-slate-100 pb-4">
+                            <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                                <i data-lucide="info" class="w-6 h-6 text-indigo-600"></i>
+                                تعليمات الاستخدام
+                            </h2>
+                            <p class="text-slate-500 text-sm mt-1">يرجى قراءة الخطوات التالية للحصول على أدق النتائج.</p>
+                        </div>
+                        <div class="space-y-4 mb-8">
+                            <div class="flex gap-4 items-start">
+                                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0 font-bold text-sm">1</div>
+                                <div><h3 class="font-semibold text-slate-800">التقييم الذاتي</h3><p class="text-sm text-slate-500">قيم نفسك بصدق في المجالات الخمسة الأساسية.</p></div>
+                            </div>
+                            <div class="flex gap-4 items-start">
+                                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0 font-bold text-sm">2</div>
+                                <div><h3 class="font-semibold text-slate-800">استخدام المؤشر</h3><p class="text-sm text-slate-500">حرك الشريط من 1 (مبتدئ) إلى 10 (خبير) لكل مهارة.</p></div>
+                            </div>
+                            <div class="flex gap-4 items-start">
+                                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0 font-bold text-sm">3</div>
+                                <div><h3 class="font-semibold text-slate-800">النتائج الفورية</h3><p class="text-sm text-slate-500">سيظهر الرسم البياني مستواك الحالي بشكل لحظي.</p></div>
+                            </div>
+                             <div class="flex gap-4 items-start">
+                                <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center flex-shrink-0 font-bold text-sm">4</div>
+                                <div><h3 class="font-semibold text-slate-800">التقرير النهائي</h3><p class="text-sm text-slate-500">يمكنك حفظ أو تصدير التقرير بعد الانتهاء.</p></div>
+                            </div>
+                        </div>
+                        <button id="btnStart" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition-colors shadow-lg shadow-indigo-200">
+                            ابدأ التقييم الآن
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('btnStart').addEventListener('click', () => {
+                state.step = 'assessment';
+                render();
+            });
+        }
+
+        // 3. شاشة التقييم
+        function renderAssessment(container) {
+            // توليد HTML لأشرطة التمرير
+            const slidersHTML = categories.map(cat => `
+                <div class="relative group">
+                    <div class="flex justify-between items-end mb-2">
+                        <div class="flex items-center gap-2">
+                            <div class="p-1.5 rounded-md bg-slate-100 text-indigo-600">
+                                <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <span class="font-semibold text-slate-700">${cat.name}</span>
+                        </div>
+                        <span id="score-${cat.id}" class="text-lg font-bold text-indigo-600">${state.scores[cat.id]}/10</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3 leading-relaxed">${cat.question}</p>
+                    <input type="range" min="1" max="10" step="1" value="${state.scores[cat.id]}" 
+                        data-id="${cat.id}"
+                        class="score-slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600 hover:accent-indigo-500 transition-all">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                        <span>مبتدئ</span><span>متوسط</span><span>خبير</span>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="fade-in">
+                    <!-- Header -->
+                    <header class="bg-white shadow-sm sticky top-0 z-10">
+                        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="p-2 bg-indigo-600 rounded-lg hidden sm:block">
+                                    <i data-lucide="refresh-cw" class="w-6 h-6 text-white"></i>
+                                </div>
+                                <div>
+                                    <h1 class="text-lg sm:text-xl font-bold text-slate-800">مقياس DigComp</h1>
+                                    <div class="flex items-center gap-2 text-xs text-slate-500">
+                                        <i data-lucide="user" class="w-3 h-3"></i> ${state.user.name}
+                                        <span class="text-slate-300">|</span>
+                                        <i data-lucide="building-2" class="w-3 h-3"></i> ${state.user.organization}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex gap-3">
+                                <button id="btnExit" class="text-sm text-slate-500 hover:text-red-500 transition-colors hidden sm:block">خروج</button>
+                                <button id="btnReset" class="text-sm text-slate-500 hover:text-indigo-600 flex items-center gap-1 transition-colors bg-slate-50 px-3 py-1.5 rounded-lg">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                    <span>إعادة تعيين</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main class="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                        <!-- القسم الأيمن: المدخلات -->
+                        <div class="lg:col-span-5 space-y-6">
+                            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                                <h2 class="text-lg font-bold text-slate-800 mb-2">مجالات التقييم</h2>
+                                <p class="text-sm text-slate-500 mb-6">حدد مستواك الحالي في كل محور:</p>
+                                <div class="space-y-8">
+                                    ${slidersHTML}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- القسم الأيسر: الرسم البياني والنتائج -->
+                        <div class="lg:col-span-7 space-y-6">
+                            <div class="bg-white rounded-2xl p-6 shadow-lg border border-slate-100 relative overflow-hidden">
+                                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500"></div>
+                                <div class="flex justify-between items-start mb-4">
+                                    <div>
+                                        <h2 class="text-lg font-bold text-slate-800">نتيجة ${state.user.name}</h2>
+                                        <p class="text-xs text-slate-400 mt-1">${state.user.organization}</p>
+                                    </div>
+                                    <div id="levelBadge" class="px-3 py-1 rounded-full text-xs font-bold transition-all">
+                                        <!-- سيتم تحديثه عبر JS -->
+                                    </div>
+                                </div>
+
+                                <div class="h-[400px] w-full flex justify-center items-center bg-slate-50 rounded-xl border border-slate-100 mb-6 p-2">
+                                    <canvas id="competenceChart"></canvas>
+                                </div>
+
+                                <!-- التحليل -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                                        <h3 class="font-bold text-indigo-900 mb-2 flex items-center gap-2">
+                                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> نقاط القوة
+                                        </h3>
+                                        <ul id="listStrengths" class="text-sm text-indigo-800 space-y-1"></ul>
+                                    </div>
+                                    <div class="bg-orange-50 p-4 rounded-xl border border-orange-100">
+                                        <h3 class="font-bold text-orange-900 mb-2 flex items-center gap-2">
+                                            <i data-lucide="target" class="w-4 h-4"></i> فرص التحسين
+                                        </h3>
+                                        <ul id="listWeaknesses" class="text-sm text-orange-800 space-y-1"></ul>
+                                    </div>
+                                </div>
+
+                                <div class="mt-6 flex justify-end gap-3">
+                                    <button class="px-4 py-2 text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                                        <i data-lucide="save" class="w-4 h-4"></i> حفظ التقرير
+                                    </button>
+                                    <button class="px-4 py-2 text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg text-sm font-medium transition-colors shadow-sm shadow-indigo-200 flex items-center gap-2">
+                                        <i data-lucide="download" class="w-4 h-4"></i> تصدير PDF
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            `;
+
+            // إضافة مستمعي الأحداث لأشرطة التمرير
+            const sliders = container.querySelectorAll('.score-slider');
+            sliders.forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const id = e.target.getAttribute('data-id');
+                    const val = parseInt(e.target.value);
+                    
+                    // تحديث الحالة
+                    state.scores[id] = val;
+                    
+                    // تحديث الرقم المعروض
+                    document.getElementById(`score-${id}`).innerText = `${val}/10`;
+                    
+                    // تحديث الرسم البياني والواجهة
+                    updateChartData();
+                    updateUIAnalysis();
+                });
+            });
+
+            // أزرار التحكم العلوية
+            document.getElementById('btnExit').addEventListener('click', () => {
+                state.step = 'welcome';
+                state.scores = { information: 4, communication: 6, creation: 3, safety: 5, problemSolving: 4 };
+                state.user = { name: '', organization: '' };
+                render();
+            });
+
+            document.getElementById('btnReset').addEventListener('click', () => {
+                state.scores = { information: 1, communication: 1, creation: 1, safety: 1, problemSolving: 1 };
+                // إعادة رسم الأشرطة
+                renderAssessment(container);
+                setTimeout(() => {
+                    lucide.createIcons();
+                    initChart();
+                    updateUIAnalysis();
+                }, 0);
+            });
+        }
+
+        // --- منطق الرسم البياني والتحليل ---
+
+        function initChart() {
+            const ctx = document.getElementById('competenceChart').getContext('2d');
+            
+            // إعداد البيانات للرسم البياني
+            const dataValues = categories.map(c => state.scores[c.id]);
+            const labels = categories.map(c => c.name);
+
+            chartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'مستوى المهارة',
+                        data: dataValues,
+                        fill: true,
+                        backgroundColor: 'rgba(99, 102, 241, 0.5)', // Indigo-500 with opacity
+                        borderColor: 'rgb(79, 70, 229)', // Indigo-600
+                        pointBackgroundColor: 'rgb(79, 70, 229)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgb(79, 70, 229)',
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    elements: { line: { tension: 0.3 } },
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e2e8f0' },
+                            grid: { color: '#e2e8f0' },
+                            pointLabels: {
+                                font: { family: "'Tajawal', sans-serif", size: 12, weight: 'bold' },
+                                color: '#475569'
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 10,
+                            ticks: { stepSize: 2, display: false, backdropColor: 'transparent' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            titleFont: { family: "'Tajawal', sans-serif" },
+                            bodyFont: { family: "'Tajawal', sans-serif" }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartData() {
+            if (chartInstance) {
+                chartInstance.data.datasets[0].data = categories.map(c => state.scores[c.id]);
+                chartInstance.update();
+            }
+        }
+
+        function updateUIAnalysis() {
+            // حساب المعدل
+            const total = Object.values(state.scores).reduce((a, b) => a + b, 0);
+            const average = (total / 50) * 100;
+            
+            // تحديد المستوى
+            const badge = document.getElementById('levelBadge');
+            if (average < 40) {
+                badge.innerText = `مبتدئ رقمي (${Math.round(average)}%)`;
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold transition-all bg-red-100 text-red-500';
+            } else if (average < 70) {
+                badge.innerText = `مستخدم مستقل (${Math.round(average)}%)`;
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold transition-all bg-yellow-100 text-yellow-600';
+            } else {
+                badge.innerText = `خبير رقمي (${Math.round(average)}%)`;
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold transition-all bg-green-100 text-green-600';
+            }
+
+            // تحديث القوائم (نقاط القوة والضعف)
+            const strengthsList = document.getElementById('listStrengths');
+            const weaknessesList = document.getElementById('listWeaknesses');
+            
+            strengthsList.innerHTML = '';
+            weaknessesList.innerHTML = '';
+
+            const strengths = categories.filter(c => state.scores[c.id] >= 7);
+            const weaknesses = categories.filter(c => state.scores[c.id] < 5);
+
+            if (strengths.length > 0) {
+                strengths.forEach(c => strengthsList.innerHTML += `<li>• ${c.name}</li>`);
+            } else {
+                strengthsList.innerHTML = '<li class="italic opacity-70">استمر في التعلم لتطوير نقاط قوة واضحة.</li>';
+            }
+
+            if (weaknesses.length > 0) {
+                weaknesses.forEach(c => weaknessesList.innerHTML += `<li>• ${c.name}</li>`);
+            } else {
+                weaknessesList.innerHTML = '<li class="italic opacity-70">أداء متوازن وممتاز!</li>';
+            }
+        }
+
+        // --- التشغيل المبدئي ---
+        init();
+
+    </script>
+</body>
+</html>
